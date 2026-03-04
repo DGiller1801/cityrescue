@@ -3,19 +3,9 @@ package cityrescue;
 import cityrescue.enums.IncidentType;
 import cityrescue.enums.UnitType;
 
-/**
- * Fire engine unit — handles FIRE incidents, resolves in 4 ticks at scene.
- */
+// Fire engine - handles fire incidents, takes 4 ticks
 public class FireEngine extends Unit {
 
-    /**
-     * Constructs a new FireEngine.
-     *
-     * @param id            the unique unit ID
-     * @param homeStationId the home station ID
-     * @param x             starting x-coordinate
-     * @param y             starting y-coordinate
-     */
     public FireEngine(int id, int homeStationId, int x, int y) {
         super(id, UnitType.FIRE_ENGINE, homeStationId, x, y);
     }

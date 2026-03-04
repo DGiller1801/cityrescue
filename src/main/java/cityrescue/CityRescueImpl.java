@@ -3,27 +3,13 @@ package cityrescue;
 import cityrescue.enums.*;
 import cityrescue.exceptions.*;
 
-/**
- * Full implementation of the CityRescue emergency dispatch simulator.
- * <p>
- * This class manages a 2D grid city map with stations, emergency units, and
- * incidents. It processes dispatch and tick operations deterministically,
- * following the tie-break and ordering rules from the specification.
- * </p>
- *
- * @author [Your Name]
- */
+// Main implementation class
 public class CityRescueImpl implements CityRescue {
 
-    // ── Constants ──
-    /** Maximum number of stations allowed. */
     private static final int MAX_STATIONS = 20;
-    /** Maximum number of units allowed. */
     private static final int MAX_UNITS = 50;
-    /** Maximum number of incidents allowed. */
     private static final int MAX_INCIDENTS = 200;
 
-    // ── Fields ──
     private CityMap map;
 
     private Station[] stations;
@@ -40,18 +26,10 @@ public class CityRescueImpl implements CityRescue {
 
     private int currentTick;
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 1. INITIALISE
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void initialise(int width, int height) throws InvalidGridException {
         if (width <= 0 || height <= 0) {
-            throw new InvalidGridException("Grid dimensions must be positive. Got: "
-                    + width + "x" + height);
+            throw new InvalidGridException("Grid dimensions must be positive.");
         }
 
         this.map = new CityMap(width, height);
@@ -71,51 +49,23 @@ public class CityRescueImpl implements CityRescue {
         this.currentTick = 0;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 2. GET GRID SIZE
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public int[] getGridSize() {
         return new int[]{map.getWidth(), map.getHeight()};
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 3. ADD OBSTACLE
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void addObstacle(int x, int y) throws InvalidLocationException {
         map.validateInBounds(x, y);
         map.setBlocked(x, y, true);
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 4. REMOVE OBSTACLE
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void removeObstacle(int x, int y) throws InvalidLocationException {
         map.validateInBounds(x, y);
         map.setBlocked(x, y, false);
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 5. ADD STATION
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public int addStation(String name, int x, int y)
             throws InvalidNameException, InvalidLocationException {
@@ -124,12 +74,10 @@ public class CityRescueImpl implements CityRescue {
         }
         map.validateInBounds(x, y);
         if (map.isBlocked(x, y)) {
-            throw new InvalidLocationException("Cannot place station on a blocked cell ("
-                    + x + "," + y + ").");
+            throw new InvalidLocationException("Cannot place station on a blocked cell.");
         }
         if (stationCount >= MAX_STATIONS) {
-            throw new InvalidLocationException("Maximum station limit reached ("
-                    + MAX_STATIONS + ").");
+            throw new InvalidLocationException("Maximum station limit reached.");
         }
 
         Station s = new Station(nextStationId, name, x, y);
@@ -137,13 +85,6 @@ public class CityRescueImpl implements CityRescue {
         return nextStationId++;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 6. REMOVE STATION
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void removeStation(int stationId)
             throws IDNotRecognisedException, IllegalStateException {
@@ -152,24 +93,16 @@ public class CityRescueImpl implements CityRescue {
             throw new IDNotRecognisedException("Station ID " + stationId + " not found.");
         }
         if (stations[idx].getUnitCount() > 0) {
-            throw new IllegalStateException("Station " + stationId
-                    + " still has units assigned.");
+            throw new IllegalStateException("Station still has units assigned.");
         }
 
-        // Remove by shifting array
+        // shift array to fill the gap
         for (int i = idx; i < stationCount - 1; i++) {
             stations[i] = stations[i + 1];
         }
         stations[--stationCount] = null;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 7. SET STATION CAPACITY
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void setStationCapacity(int stationId, int maxUnits)
             throws IDNotRecognisedException, InvalidCapacityException {
@@ -178,22 +111,14 @@ public class CityRescueImpl implements CityRescue {
             throw new IDNotRecognisedException("Station ID " + stationId + " not found.");
         }
         if (maxUnits <= 0) {
-            throw new InvalidCapacityException("Capacity must be > 0. Got: " + maxUnits);
+            throw new InvalidCapacityException("Capacity must be > 0.");
         }
         if (maxUnits < stations[idx].getUnitCount()) {
-            throw new InvalidCapacityException("Capacity " + maxUnits
-                    + " is less than current unit count " + stations[idx].getUnitCount());
+            throw new InvalidCapacityException("Capacity less than current unit count.");
         }
         stations[idx].setMaxUnits(maxUnits);
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 8. GET STATION IDS
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public int[] getStationIds() {
         int[] ids = new int[stationCount];
@@ -204,13 +129,6 @@ public class CityRescueImpl implements CityRescue {
         return ids;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 9. ADD UNIT
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public int addUnit(int stationId, UnitType type)
             throws IDNotRecognisedException, InvalidUnitException, IllegalStateException {
@@ -222,10 +140,10 @@ public class CityRescueImpl implements CityRescue {
             throw new InvalidUnitException("Unit type must not be null.");
         }
         if (!stations[sIdx].hasCapacity()) {
-            throw new IllegalStateException("Station " + stationId + " is at full capacity.");
+            throw new IllegalStateException("Station is at full capacity.");
         }
         if (unitCount >= MAX_UNITS) {
-            throw new IllegalStateException("Maximum unit limit reached (" + MAX_UNITS + ").");
+            throw new IllegalStateException("Maximum unit limit reached.");
         }
 
         Station s = stations[sIdx];
@@ -241,7 +159,7 @@ public class CityRescueImpl implements CityRescue {
                 u = new PoliceCar(nextUnitId, stationId, s.getX(), s.getY());
                 break;
             default:
-                throw new InvalidUnitException("Unknown unit type: " + type);
+                throw new InvalidUnitException("Unknown unit type.");
         }
 
         units[unitCount++] = u;
@@ -249,13 +167,6 @@ public class CityRescueImpl implements CityRescue {
         return nextUnitId++;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 10. DECOMMISSION UNIT
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void decommissionUnit(int unitId)
             throws IDNotRecognisedException, IllegalStateException {
@@ -265,31 +176,23 @@ public class CityRescueImpl implements CityRescue {
         }
         UnitStatus status = units[idx].getStatus();
         if (status == UnitStatus.EN_ROUTE || status == UnitStatus.AT_SCENE) {
-            throw new IllegalStateException("Cannot decommission unit " + unitId
-                    + " while " + status);
+            throw new IllegalStateException("Cannot decommission unit while " + status);
         }
 
-        // Decrement the home station's unit count
+        // update station unit count
         int homeId = units[idx].getHomeStationId();
         int sIdx = findStationIndex(homeId);
         if (sIdx != -1) {
             stations[sIdx].decrementUnitCount();
         }
 
-        // Remove by shifting
+        // shift array to fill the gap
         for (int i = idx; i < unitCount - 1; i++) {
             units[i] = units[i + 1];
         }
         units[--unitCount] = null;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 11. TRANSFER UNIT
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void transferUnit(int unitId, int newStationId)
             throws IDNotRecognisedException, IllegalStateException {
@@ -302,37 +205,26 @@ public class CityRescueImpl implements CityRescue {
             throw new IDNotRecognisedException("Station ID " + newStationId + " not found.");
         }
         if (units[uIdx].getStatus() != UnitStatus.IDLE) {
-            throw new IllegalStateException("Unit " + unitId
-                    + " must be IDLE to transfer. Currently: " + units[uIdx].getStatus());
+            throw new IllegalStateException("Unit must be IDLE to transfer.");
         }
         if (!stations[sIdx].hasCapacity()) {
-            throw new IllegalStateException("Destination station " + newStationId
-                    + " has no capacity.");
+            throw new IllegalStateException("Destination station has no capacity.");
         }
 
-        // Decrement old station count
+        // update old station
         int oldStationId = units[uIdx].getHomeStationId();
         int oldSIdx = findStationIndex(oldStationId);
         if (oldSIdx != -1) {
             stations[oldSIdx].decrementUnitCount();
         }
 
-        // Update unit
+        // move unit to new station
         units[uIdx].setHomeStationId(newStationId);
         units[uIdx].setX(stations[sIdx].getX());
         units[uIdx].setY(stations[sIdx].getY());
-
-        // Increment new station count
         stations[sIdx].incrementUnitCount();
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 12. SET UNIT OUT OF SERVICE
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void setUnitOutOfService(int unitId, boolean outOfService)
             throws IDNotRecognisedException, IllegalStateException {
@@ -342,9 +234,7 @@ public class CityRescueImpl implements CityRescue {
         }
         if (outOfService) {
             if (units[idx].getStatus() != UnitStatus.IDLE) {
-                throw new IllegalStateException("Unit " + unitId
-                        + " must be IDLE to set OUT_OF_SERVICE. Currently: "
-                        + units[idx].getStatus());
+                throw new IllegalStateException("Unit must be IDLE to set OUT_OF_SERVICE.");
             }
             units[idx].setStatus(UnitStatus.OUT_OF_SERVICE);
         } else {
@@ -352,13 +242,6 @@ public class CityRescueImpl implements CityRescue {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 13. GET UNIT IDS
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public int[] getUnitIds() {
         int[] ids = new int[unitCount];
@@ -369,13 +252,6 @@ public class CityRescueImpl implements CityRescue {
         return ids;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 14. VIEW UNIT
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String viewUnit(int unitId) throws IDNotRecognisedException {
         int idx = findUnitIndex(unitId);
@@ -385,13 +261,6 @@ public class CityRescueImpl implements CityRescue {
         return units[idx].toFormattedString();
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 15. REPORT INCIDENT
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public int reportIncident(IncidentType type, int severity, int x, int y)
             throws InvalidSeverityException, InvalidLocationException {
@@ -399,16 +268,14 @@ public class CityRescueImpl implements CityRescue {
             throw new InvalidSeverityException("Incident type must not be null.");
         }
         if (severity < 1 || severity > 5) {
-            throw new InvalidSeverityException("Severity must be 1-5. Got: " + severity);
+            throw new InvalidSeverityException("Severity must be 1-5.");
         }
         map.validateInBounds(x, y);
         if (map.isBlocked(x, y)) {
-            throw new InvalidLocationException("Cannot report incident on a blocked cell ("
-                    + x + "," + y + ").");
+            throw new InvalidLocationException("Cannot report incident on a blocked cell.");
         }
         if (incidentCount >= MAX_INCIDENTS) {
-            throw new InvalidLocationException("Maximum incident limit reached ("
-                    + MAX_INCIDENTS + ").");
+            throw new InvalidLocationException("Maximum incident limit reached.");
         }
 
         Incident inc = new Incident(nextIncidentId, type, severity, x, y);
@@ -416,13 +283,6 @@ public class CityRescueImpl implements CityRescue {
         return nextIncidentId++;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 16. CANCEL INCIDENT
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void cancelIncident(int incidentId)
             throws IDNotRecognisedException, IllegalStateException {
@@ -433,11 +293,10 @@ public class CityRescueImpl implements CityRescue {
         Incident inc = incidents[idx];
         IncidentStatus st = inc.getStatus();
         if (st != IncidentStatus.REPORTED && st != IncidentStatus.DISPATCHED) {
-            throw new IllegalStateException("Incident " + incidentId
-                    + " cannot be cancelled in state " + st);
+            throw new IllegalStateException("Cannot cancel incident in state " + st);
         }
 
-        // If DISPATCHED, release the assigned unit
+        // if dispatched, release the unit
         if (st == IncidentStatus.DISPATCHED) {
             int uIdx = findUnitIndex(inc.getAssignedUnitId());
             if (uIdx != -1) {
@@ -450,13 +309,6 @@ public class CityRescueImpl implements CityRescue {
         inc.setAssignedUnitId(-1);
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 17. ESCALATE INCIDENT
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public void escalateIncident(int incidentId, int newSeverity)
             throws IDNotRecognisedException, InvalidSeverityException, IllegalStateException {
@@ -465,23 +317,15 @@ public class CityRescueImpl implements CityRescue {
             throw new IDNotRecognisedException("Incident ID " + incidentId + " not found.");
         }
         if (newSeverity < 1 || newSeverity > 5) {
-            throw new InvalidSeverityException("Severity must be 1-5. Got: " + newSeverity);
+            throw new InvalidSeverityException("Severity must be 1-5.");
         }
         IncidentStatus st = incidents[idx].getStatus();
         if (st == IncidentStatus.RESOLVED || st == IncidentStatus.CANCELLED) {
-            throw new IllegalStateException("Cannot escalate incident " + incidentId
-                    + " in state " + st);
+            throw new IllegalStateException("Cannot escalate incident in state " + st);
         }
         incidents[idx].setSeverity(newSeverity);
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 18. GET INCIDENT IDS
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public int[] getIncidentIds() {
         int[] ids = new int[incidentCount];
@@ -492,13 +336,6 @@ public class CityRescueImpl implements CityRescue {
         return ids;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 19. VIEW INCIDENT
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String viewIncident(int incidentId) throws IDNotRecognisedException {
         int idx = findIncidentIndex(incidentId);
@@ -508,21 +345,8 @@ public class CityRescueImpl implements CityRescue {
         return incidents[idx].toFormattedString();
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 20. DISPATCH
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     * <p>
-     * For each REPORTED incident (ascending ID order), finds the best eligible
-     * unit using the tie-break rules: shortest Manhattan distance, then lowest
-     * unitId, then lowest homeStationId.
-     * </p>
-     */
     @Override
     public void dispatch() {
-        // Get incident IDs in ascending order
         int[] incIds = getIncidentIds();
 
         for (int i = 0; i < incIds.length; i++) {
@@ -530,16 +354,16 @@ public class CityRescueImpl implements CityRescue {
             if (iIdx == -1) continue;
             Incident inc = incidents[iIdx];
 
+            // only dispatch reported incidents
             if (inc.getStatus() != IncidentStatus.REPORTED) continue;
 
-            // Find the best eligible unit
+            // find the best unit for this incident
             Unit bestUnit = null;
             int bestDist = Integer.MAX_VALUE;
 
             for (int j = 0; j < unitCount; j++) {
                 Unit u = units[j];
 
-                // Must be IDLE and able to handle this incident type
                 if (u.getStatus() != UnitStatus.IDLE) continue;
                 if (!u.canHandle(inc.getType())) continue;
 
@@ -552,11 +376,11 @@ public class CityRescueImpl implements CityRescue {
                     bestUnit = u;
                     bestDist = dist;
                 } else if (dist == bestDist) {
-                    // Tie-break 1: lowest unitId
+                    // tie-break: lowest unit id
                     if (u.getId() < bestUnit.getId()) {
                         bestUnit = u;
                     } else if (u.getId() == bestUnit.getId()) {
-                        // Tie-break 2: lowest homeStationId
+                        // tie-break: lowest home station id
                         if (u.getHomeStationId() < bestUnit.getHomeStationId()) {
                             bestUnit = u;
                         }
@@ -564,6 +388,7 @@ public class CityRescueImpl implements CityRescue {
                 }
             }
 
+            // assign the unit if we found one
             if (bestUnit != null) {
                 bestUnit.setStatus(UnitStatus.EN_ROUTE);
                 bestUnit.setAssignedIncidentId(inc.getId());
@@ -573,31 +398,13 @@ public class CityRescueImpl implements CityRescue {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 21. TICK
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Advances time by one tick. Processing order:
-     * <ol>
-     *   <li>Increment tick counter</li>
-     *   <li>Move EN_ROUTE units (ascending unitId)</li>
-     *   <li>Mark arrivals (EN_ROUTE units at target become AT_SCENE)</li>
-     *   <li>Process on-scene work (increment ticks worked)</li>
-     *   <li>Resolve completed incidents (ascending incidentId)</li>
-     * </ol>
-     * </p>
-     */
     @Override
     public void tick() {
         currentTick++;
 
-        // Get unit IDs sorted ascending
         int[] uIds = getUnitIds();
 
-        // Step 1: Move EN_ROUTE units
+        // step 1: move units that are en route
         for (int i = 0; i < uIds.length; i++) {
             int uIdx = findUnitIndex(uIds[i]);
             if (uIdx == -1) continue;
@@ -612,7 +419,7 @@ public class CityRescueImpl implements CityRescue {
             moveUnit(u, inc.getX(), inc.getY());
         }
 
-        // Step 2: Mark arrivals — EN_ROUTE units that reached their target
+        // step 2: check if any en route units have arrived
         for (int i = 0; i < uIds.length; i++) {
             int uIdx = findUnitIndex(uIds[i]);
             if (uIdx == -1) continue;
@@ -631,7 +438,7 @@ public class CityRescueImpl implements CityRescue {
             }
         }
 
-        // Step 3: Process on-scene work (increment ticks worked for AT_SCENE units)
+        // step 3: units at scene do work
         for (int i = 0; i < uIds.length; i++) {
             int uIdx = findUnitIndex(uIds[i]);
             if (uIdx == -1) continue;
@@ -642,7 +449,7 @@ public class CityRescueImpl implements CityRescue {
             }
         }
 
-        // Step 4: Resolve completed incidents (ascending incidentId)
+        // step 4: resolve finished incidents
         int[] incIds = getIncidentIds();
         for (int i = 0; i < incIds.length; i++) {
             int iIdx = findIncidentIndex(incIds[i]);
@@ -659,18 +466,10 @@ public class CityRescueImpl implements CityRescue {
                 inc.setStatus(IncidentStatus.RESOLVED);
                 u.setStatus(UnitStatus.IDLE);
                 u.setAssignedIncidentId(-1);
-                // Unit stays at its current location
             }
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // 22. GET STATUS
-    // ═══════════════════════════════════════════════════════════════════════
-
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getStatus() {
         StringBuilder sb = new StringBuilder();
@@ -703,60 +502,33 @@ public class CityRescueImpl implements CityRescue {
         return sb.toString().trim();
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
-    // PRIVATE HELPER METHODS
-    // ═══════════════════════════════════════════════════════════════════════
+    // --- helper methods ---
 
-    /**
-     * Finds the array index of a station by its ID.
-     *
-     * @param stationId the station ID to find
-     * @return the index in the stations array, or -1 if not found
-     */
+    // find a station's index by id
     private int findStationIndex(int stationId) {
         for (int i = 0; i < stationCount; i++) {
-            if (stations[i].getId() == stationId) {
-                return i;
-            }
+            if (stations[i].getId() == stationId) return i;
         }
         return -1;
     }
 
-    /**
-     * Finds the array index of a unit by its ID.
-     *
-     * @param unitId the unit ID to find
-     * @return the index in the units array, or -1 if not found
-     */
+    // find a unit's index by id
     private int findUnitIndex(int unitId) {
         for (int i = 0; i < unitCount; i++) {
-            if (units[i].getId() == unitId) {
-                return i;
-            }
+            if (units[i].getId() == unitId) return i;
         }
         return -1;
     }
 
-    /**
-     * Finds the array index of an incident by its ID.
-     *
-     * @param incidentId the incident ID to find
-     * @return the index in the incidents array, or -1 if not found
-     */
+    // find an incident's index by id
     private int findIncidentIndex(int incidentId) {
         for (int i = 0; i < incidentCount; i++) {
-            if (incidents[i].getId() == incidentId) {
-                return i;
-            }
+            if (incidents[i].getId() == incidentId) return i;
         }
         return -1;
     }
 
-    /**
-     * Sorts an int array in ascending order using simple insertion sort.
-     *
-     * @param arr the array to sort
-     */
+    // simple sort
     private void sortAscending(int[] arr) {
         for (int i = 1; i < arr.length; i++) {
             int key = arr[i];
@@ -769,29 +541,18 @@ public class CityRescueImpl implements CityRescue {
         }
     }
 
-    /**
-     * Moves a unit one step towards the target using the deterministic movement rule.
-     * <p>
-     * Direction priority: N, E, S, W.
-     * First tries a move that reduces Manhattan distance, then any legal move.
-     * </p>
-     *
-     * @param u  the unit to move
-     * @param tx target x-coordinate
-     * @param ty target y-coordinate
-     */
+    // move a unit one step towards the target
     private void moveUnit(Unit u, int tx, int ty) {
         int cx = u.getX();
         int cy = u.getY();
 
-        // Direction offsets in order: N, E, S, W
-        // N = y-1, E = x+1, S = y+1, W = x-1
+        // directions: N, E, S, W
         int[] dx = {0, 1, 0, -1};
         int[] dy = {-1, 0, 1, 0};
 
         int currentDist = Math.abs(cx - tx) + Math.abs(cy - ty);
 
-        // First pass: find a legal move that reduces Manhattan distance
+        // try to move closer first
         for (int d = 0; d < 4; d++) {
             int nx = cx + dx[d];
             int ny = cy + dy[d];
@@ -805,7 +566,7 @@ public class CityRescueImpl implements CityRescue {
             }
         }
 
-        // Second pass: take the first legal move in N, E, S, W order
+        // if nothing reduces distance, take any legal move
         for (int d = 0; d < 4; d++) {
             int nx = cx + dx[d];
             int ny = cy + dy[d];
@@ -816,6 +577,6 @@ public class CityRescueImpl implements CityRescue {
             }
         }
 
-        // No legal move — unit stays put
+        // stuck, stay put
     }
 }

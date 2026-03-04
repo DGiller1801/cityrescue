@@ -3,19 +3,9 @@ package cityrescue;
 import cityrescue.enums.IncidentType;
 import cityrescue.enums.UnitType;
 
-/**
- * Police car unit — handles CRIME incidents, resolves in 3 ticks at scene.
- */
+// Police car - handles crime incidents, takes 3 ticks
 public class PoliceCar extends Unit {
 
-    /**
-     * Constructs a new PoliceCar.
-     *
-     * @param id            the unique unit ID
-     * @param homeStationId the home station ID
-     * @param x             starting x-coordinate
-     * @param y             starting y-coordinate
-     */
     public PoliceCar(int id, int homeStationId, int x, int y) {
         super(id, UnitType.POLICE_CAR, homeStationId, x, y);
     }

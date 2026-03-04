@@ -3,19 +3,9 @@ package cityrescue;
 import cityrescue.enums.IncidentType;
 import cityrescue.enums.UnitType;
 
-/**
- * Ambulance unit — handles MEDICAL incidents, resolves in 2 ticks at scene.
- */
+// Ambulance - handles medical incidents, takes 2 ticks
 public class Ambulance extends Unit {
 
-    /**
-     * Constructs a new Ambulance.
-     *
-     * @param id            the unique unit ID
-     * @param homeStationId the home station ID
-     * @param x             starting x-coordinate
-     * @param y             starting y-coordinate
-     */
     public Ambulance(int id, int homeStationId, int x, int y) {
         super(id, UnitType.AMBULANCE, homeStationId, x, y);
     }
