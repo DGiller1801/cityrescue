@@ -54,7 +54,12 @@ public abstract class Unit {
 
     // Format the unit as a string for output
     public String toFormattedString() {
-        String incStr = (assignedIncidentId == -1) ? "-" : String.valueOf(assignedIncidentId);
+        String incStr;
+        if (assignedIncidentId == -1) {
+            incStr = "-";
+        } else {
+            incStr = "" + assignedIncidentId;
+        }
         String result = "U#" + id
                 + " TYPE=" + type
                 + " HOME=" + homeStationId

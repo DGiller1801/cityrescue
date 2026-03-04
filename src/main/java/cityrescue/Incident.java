@@ -37,7 +37,12 @@ public class Incident {
 
     // Format the incident as a string for output
     public String toFormattedString() {
-        String unitStr = (assignedUnitId == -1) ? "-" : String.valueOf(assignedUnitId);
+        String unitStr;
+        if (assignedUnitId == -1) {
+            unitStr = "-";
+        } else {
+            unitStr = "" + assignedUnitId;
+        }
         return "I#" + id
                 + " TYPE=" + type
                 + " SEV=" + severity
