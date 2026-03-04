@@ -311,17 +311,13 @@ public class CityRescueImpl implements CityRescue {
 
     @Override
     public void escalateIncident(int incidentId, int newSeverity)
-            throws IDNotRecognisedException, InvalidSeverityException, IllegalStateException {
+            throws IDNotRecognisedException, InvalidSeverityException {
         int idx = findIncidentIndex(incidentId);
         if (idx == -1) {
             throw new IDNotRecognisedException("Incident ID " + incidentId + " not found.");
         }
         if (newSeverity < 1 || newSeverity > 5) {
             throw new InvalidSeverityException("Severity must be 1-5.");
-        }
-        IncidentStatus st = incidents[idx].getStatus();
-        if (st == IncidentStatus.RESOLVED || st == IncidentStatus.CANCELLED) {
-            throw new IllegalStateException("Cannot escalate incident in state " + st);
         }
         incidents[idx].setSeverity(newSeverity);
     }
