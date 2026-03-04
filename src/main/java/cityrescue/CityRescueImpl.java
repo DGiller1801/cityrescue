@@ -1,6 +1,7 @@
 package cityrescue;
 
 import cityrescue.enums.*;
+import java.util.Arrays;
 import cityrescue.exceptions.*;
 
 // Main implementation class
@@ -69,7 +70,7 @@ public class CityRescueImpl implements CityRescue {
     @Override
     public int addStation(String name, int x, int y)
             throws InvalidNameException, InvalidLocationException {
-        if (name == null || name.trim().isEmpty()) {
+        if (name == null || name.equals("") || name.trim().equals("")) {
             throw new InvalidNameException("Station name must not be blank.");
         }
         map.validateInBounds(x, y);
@@ -125,7 +126,7 @@ public class CityRescueImpl implements CityRescue {
         for (int i = 0; i < stationCount; i++) {
             ids[i] = stations[i].getId();
         }
-        sortAscending(ids);
+        Arrays.sort(ids);
         return ids;
     }
 
@@ -248,7 +249,7 @@ public class CityRescueImpl implements CityRescue {
         for (int i = 0; i < unitCount; i++) {
             ids[i] = units[i].getId();
         }
-        sortAscending(ids);
+        Arrays.sort(ids);
         return ids;
     }
 
@@ -311,13 +312,17 @@ public class CityRescueImpl implements CityRescue {
 
     @Override
     public void escalateIncident(int incidentId, int newSeverity)
-            throws IDNotRecognisedException, InvalidSeverityException {
+            throws IDNotRecognisedException, InvalidSeverityException, IllegalStateException {
         int idx = findIncidentIndex(incidentId);
         if (idx == -1) {
             throw new IDNotRecognisedException("Incident ID " + incidentId + " not found.");
         }
         if (newSeverity < 1 || newSeverity > 5) {
             throw new InvalidSeverityException("Severity must be 1-5.");
+        }
+        IncidentStatus st = incidents[idx].getStatus();
+        if (st == IncidentStatus.RESOLVED || st == IncidentStatus.CANCELLED) {
+            throw new IllegalStateException("Cannot escalate incident in state " + st);
         }
         incidents[idx].setSeverity(newSeverity);
     }
@@ -328,7 +333,7 @@ public class CityRescueImpl implements CityRescue {
         for (int i = 0; i < incidentCount; i++) {
             ids[i] = incidents[i].getId();
         }
-        sortAscending(ids);
+        Arrays.sort(ids);
         return ids;
     }
 
@@ -347,49 +352,51 @@ public class CityRescueImpl implements CityRescue {
 
         for (int i = 0; i < incIds.length; i++) {
             int iIdx = findIncidentIndex(incIds[i]);
-            if (iIdx == -1) continue;
-            Incident inc = incidents[iIdx];
+            if (iIdx == -1) {
+                // skip if not found
+            } else {
+                Incident inc = incidents[iIdx];
 
-            // only dispatch reported incidents
-            if (inc.getStatus() != IncidentStatus.REPORTED) continue;
+                // only dispatch reported incidents
+                if (inc.getStatus() == IncidentStatus.REPORTED) {
+                    // find the best unit for this incident
+                    Unit bestUnit = null;
+                    int bestDist = 999999;
 
-            // find the best unit for this incident
-            Unit bestUnit = null;
-            int bestDist = Integer.MAX_VALUE;
+                    for (int j = 0; j < unitCount; j++) {
+                        Unit u = units[j];
 
-            for (int j = 0; j < unitCount; j++) {
-                Unit u = units[j];
+                        if (u.getStatus() == UnitStatus.IDLE && u.canHandle(inc.getType())) {
+                            int dist = u.manhattanDistance(inc.getX(), inc.getY());
 
-                if (u.getStatus() != UnitStatus.IDLE) continue;
-                if (!u.canHandle(inc.getType())) continue;
-
-                int dist = u.manhattanDistance(inc.getX(), inc.getY());
-
-                if (bestUnit == null) {
-                    bestUnit = u;
-                    bestDist = dist;
-                } else if (dist < bestDist) {
-                    bestUnit = u;
-                    bestDist = dist;
-                } else if (dist == bestDist) {
-                    // tie-break: lowest unit id
-                    if (u.getId() < bestUnit.getId()) {
-                        bestUnit = u;
-                    } else if (u.getId() == bestUnit.getId()) {
-                        // tie-break: lowest home station id
-                        if (u.getHomeStationId() < bestUnit.getHomeStationId()) {
-                            bestUnit = u;
+                            if (bestUnit == null) {
+                                bestUnit = u;
+                                bestDist = dist;
+                            } else if (dist < bestDist) {
+                                bestUnit = u;
+                                bestDist = dist;
+                            } else if (dist == bestDist) {
+                                // tie-break: lowest unit id
+                                if (u.getId() < bestUnit.getId()) {
+                                    bestUnit = u;
+                                } else if (u.getId() == bestUnit.getId()) {
+                                    // tie-break: lowest home station id
+                                    if (u.getHomeStationId() < bestUnit.getHomeStationId()) {
+                                        bestUnit = u;
+                                    }
+                                }
+                            }
                         }
                     }
-                }
-            }
 
-            // assign the unit if we found one
-            if (bestUnit != null) {
-                bestUnit.setStatus(UnitStatus.EN_ROUTE);
-                bestUnit.setAssignedIncidentId(inc.getId());
-                inc.setStatus(IncidentStatus.DISPATCHED);
-                inc.setAssignedUnitId(bestUnit.getId());
+                    // assign the unit if we found one
+                    if (bestUnit != null) {
+                        bestUnit.setStatus(UnitStatus.EN_ROUTE);
+                        bestUnit.setAssignedIncidentId(inc.getId());
+                        inc.setStatus(IncidentStatus.DISPATCHED);
+                        inc.setAssignedUnitId(bestUnit.getId());
+                    }
+                }
             }
         }
     }
@@ -403,45 +410,45 @@ public class CityRescueImpl implements CityRescue {
         // step 1: move units that are en route
         for (int i = 0; i < uIds.length; i++) {
             int uIdx = findUnitIndex(uIds[i]);
-            if (uIdx == -1) continue;
-            Unit u = units[uIdx];
-
-            if (u.getStatus() != UnitStatus.EN_ROUTE) continue;
-
-            int iIdx = findIncidentIndex(u.getAssignedIncidentId());
-            if (iIdx == -1) continue;
-            Incident inc = incidents[iIdx];
-
-            moveUnit(u, inc.getX(), inc.getY());
+            if (uIdx != -1) {
+                Unit u = units[uIdx];
+                if (u.getStatus() == UnitStatus.EN_ROUTE) {
+                    int iIdx = findIncidentIndex(u.getAssignedIncidentId());
+                    if (iIdx != -1) {
+                        Incident inc = incidents[iIdx];
+                        moveUnit(u, inc.getX(), inc.getY());
+                    }
+                }
+            }
         }
 
         // step 2: check if any en route units have arrived
         for (int i = 0; i < uIds.length; i++) {
             int uIdx = findUnitIndex(uIds[i]);
-            if (uIdx == -1) continue;
-            Unit u = units[uIdx];
-
-            if (u.getStatus() != UnitStatus.EN_ROUTE) continue;
-
-            int iIdx = findIncidentIndex(u.getAssignedIncidentId());
-            if (iIdx == -1) continue;
-            Incident inc = incidents[iIdx];
-
-            if (u.getX() == inc.getX() && u.getY() == inc.getY()) {
-                u.setStatus(UnitStatus.AT_SCENE);
-                u.setTicksWorked(0);
-                inc.setStatus(IncidentStatus.IN_PROGRESS);
+            if (uIdx != -1) {
+                Unit u = units[uIdx];
+                if (u.getStatus() == UnitStatus.EN_ROUTE) {
+                    int iIdx = findIncidentIndex(u.getAssignedIncidentId());
+                    if (iIdx != -1) {
+                        Incident inc = incidents[iIdx];
+                        if (u.getX() == inc.getX() && u.getY() == inc.getY()) {
+                            u.setStatus(UnitStatus.AT_SCENE);
+                            u.setTicksWorked(0);
+                            inc.setStatus(IncidentStatus.IN_PROGRESS);
+                        }
+                    }
+                }
             }
         }
 
         // step 3: units at scene do work
         for (int i = 0; i < uIds.length; i++) {
             int uIdx = findUnitIndex(uIds[i]);
-            if (uIdx == -1) continue;
-            Unit u = units[uIdx];
-
-            if (u.getStatus() == UnitStatus.AT_SCENE) {
-                u.incrementTicksWorked();
+            if (uIdx != -1) {
+                Unit u = units[uIdx];
+                if (u.getStatus() == UnitStatus.AT_SCENE) {
+                    u.incrementTicksWorked();
+                }
             }
         }
 
@@ -449,53 +456,52 @@ public class CityRescueImpl implements CityRescue {
         int[] incIds = getIncidentIds();
         for (int i = 0; i < incIds.length; i++) {
             int iIdx = findIncidentIndex(incIds[i]);
-            if (iIdx == -1) continue;
-            Incident inc = incidents[iIdx];
-
-            if (inc.getStatus() != IncidentStatus.IN_PROGRESS) continue;
-
-            int uIdx = findUnitIndex(inc.getAssignedUnitId());
-            if (uIdx == -1) continue;
-            Unit u = units[uIdx];
-
-            if (u.getTicksWorked() >= u.getTicksToResolve(inc.getSeverity())) {
-                inc.setStatus(IncidentStatus.RESOLVED);
-                u.setStatus(UnitStatus.IDLE);
-                u.setAssignedIncidentId(-1);
+            if (iIdx != -1) {
+                Incident inc = incidents[iIdx];
+                if (inc.getStatus() == IncidentStatus.IN_PROGRESS) {
+                    int uIdx = findUnitIndex(inc.getAssignedUnitId());
+                    if (uIdx != -1) {
+                        Unit u = units[uIdx];
+                        if (u.getTicksWorked() >= u.getTicksToResolve(inc.getSeverity())) {
+                            inc.setStatus(IncidentStatus.RESOLVED);
+                            u.setStatus(UnitStatus.IDLE);
+                            u.setAssignedIncidentId(-1);
+                        }
+                    }
+                }
             }
         }
     }
 
     @Override
     public String getStatus() {
-        StringBuilder sb = new StringBuilder();
+        String result = "";
 
-        sb.append("TICK=").append(currentTick).append("\n");
-        sb.append("STATIONS=").append(stationCount)
-          .append(" UNITS=").append(unitCount)
-          .append(" INCIDENTS=").append(incidentCount)
-          .append(" OBSTACLES=").append(map.countObstacles())
-          .append("\n");
+        result += "TICK=" + currentTick + "\n";
+        result += "STATIONS=" + stationCount
+                + " UNITS=" + unitCount
+                + " INCIDENTS=" + incidentCount
+                + " OBSTACLES=" + map.countObstacles() + "\n";
 
-        sb.append("INCIDENTS\n");
+        result += "INCIDENTS\n";
         int[] incIds = getIncidentIds();
         for (int i = 0; i < incIds.length; i++) {
             int idx = findIncidentIndex(incIds[i]);
             if (idx != -1) {
-                sb.append(incidents[idx].toFormattedString()).append("\n");
+                result += incidents[idx].toFormattedString() + "\n";
             }
         }
 
-        sb.append("UNITS\n");
+        result += "UNITS\n";
         int[] uIds = getUnitIds();
         for (int i = 0; i < uIds.length; i++) {
             int idx = findUnitIndex(uIds[i]);
             if (idx != -1) {
-                sb.append(units[idx].toFormattedString()).append("\n");
+                result += units[idx].toFormattedString() + "\n";
             }
         }
 
-        return sb.toString().trim();
+        return result.trim();
     }
 
     // --- helper methods ---
@@ -524,55 +530,56 @@ public class CityRescueImpl implements CityRescue {
         return -1;
     }
 
-    // simple sort
-    private void sortAscending(int[] arr) {
-        for (int i = 1; i < arr.length; i++) {
-            int key = arr[i];
-            int j = i - 1;
-            while (j >= 0 && arr[j] > key) {
-                arr[j + 1] = arr[j];
-                j--;
-            }
-            arr[j + 1] = key;
-        }
-    }
-
     // move a unit one step towards the target
     private void moveUnit(Unit u, int tx, int ty) {
         int cx = u.getX();
         int cy = u.getY();
-
-        // directions: N, E, S, W
-        int[] dx = {0, 1, 0, -1};
-        int[] dy = {-1, 0, 1, 0};
-
         int currentDist = Math.abs(cx - tx) + Math.abs(cy - ty);
 
-        // try to move closer first
-        for (int d = 0; d < 4; d++) {
-            int nx = cx + dx[d];
-            int ny = cy + dy[d];
-            if (map.isPassable(nx, ny)) {
-                int newDist = Math.abs(nx - tx) + Math.abs(ny - ty);
-                if (newDist < currentDist) {
-                    u.setX(nx);
-                    u.setY(ny);
-                    return;
-                }
+        // try each direction (N, E, S, W) and pick first that reduces distance
+        // North
+        if (map.isPassable(cx, cy - 1)) {
+            int newDist = Math.abs(cx - tx) + Math.abs((cy - 1) - ty);
+            if (newDist < currentDist) {
+                u.setY(cy - 1);
+                return;
             }
         }
-
-        // if nothing reduces distance, take any legal move
-        for (int d = 0; d < 4; d++) {
-            int nx = cx + dx[d];
-            int ny = cy + dy[d];
-            if (map.isPassable(nx, ny)) {
-                u.setX(nx);
-                u.setY(ny);
+        // East
+        if (map.isPassable(cx + 1, cy)) {
+            int newDist = Math.abs((cx + 1) - tx) + Math.abs(cy - ty);
+            if (newDist < currentDist) {
+                u.setX(cx + 1);
+                return;
+            }
+        }
+        // South
+        if (map.isPassable(cx, cy + 1)) {
+            int newDist = Math.abs(cx - tx) + Math.abs((cy + 1) - ty);
+            if (newDist < currentDist) {
+                u.setY(cy + 1);
+                return;
+            }
+        }
+        // West
+        if (map.isPassable(cx - 1, cy)) {
+            int newDist = Math.abs((cx - 1) - tx) + Math.abs(cy - ty);
+            if (newDist < currentDist) {
+                u.setX(cx - 1);
                 return;
             }
         }
 
-        // stuck, stay put
+        // if nothing reduces distance, just take the first legal move
+        if (map.isPassable(cx, cy - 1)) {
+            u.setY(cy - 1);
+        } else if (map.isPassable(cx + 1, cy)) {
+            u.setX(cx + 1);
+        } else if (map.isPassable(cx, cy + 1)) {
+            u.setY(cy + 1);
+        } else if (map.isPassable(cx - 1, cy)) {
+            u.setX(cx - 1);
+        }
+        // otherwise stuck, stay put
     }
 }
